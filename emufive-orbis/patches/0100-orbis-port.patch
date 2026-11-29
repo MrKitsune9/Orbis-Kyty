@@ -736,21 +736,6 @@ index f07f22cd..749eca71 100644
  #define KYTY_PROFILER_FUNCTION(...) KYTY_PROFILER_BLOCK(nullptr __VA_OPT__(, ) __VA_ARGS__)
  
  #define KYTY_PROFILER_THREAD(name) Profiler::SetThreadName(name)
-diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index a9e401d9..699cc423 100644
---- a/src/kernel/memory.cpp
-+++ b/src/kernel/memory.cpp
-@@ -173,6 +173,10 @@ static uint64_t              g_test_backing_bytes_zeroed = 0;
- static std::atomic<uint64_t> g_test_free_range_visits {0};
- #endif
- 
-+#ifdef PAGE_SIZE
-+#undef PAGE_SIZE // the PS4 libc defines it as a macro; the code below uses a constant of that name
-+#endif
-+
- #include "memoryAddressSpace.inc"
- 
- enum class VirtualRangeType {
 diff --git a/src/kernel/memoryAddressSpace.inc b/src/kernel/memoryAddressSpace.inc
 index 4fb055e4..9296e6a0 100644
 --- a/src/kernel/memoryAddressSpace.inc
@@ -798,46 +783,6 @@ index 0e6dbfb6..aa9ee364 100644
  }
  #endif
  
-diff --git a/src/kernel/syncOnAddress.cpp b/src/kernel/syncOnAddress.cpp
-index a5b9fa0d..223e8e6a 100644
---- a/src/kernel/syncOnAddress.cpp
-+++ b/src/kernel/syncOnAddress.cpp
-@@ -12,7 +12,7 @@
- #include <mutex>
- #include <unordered_map>
- 
--#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__)
-+#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__) && !defined(__ORBIS__)
- #include <cerrno>
- #include <linux/futex.h>
- #include <sys/syscall.h>
-@@ -81,7 +81,7 @@ void PollSignals(signal_poll_func_t signal_poll) {
- 	}
- }
- 
--#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__)
-+#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__) && !defined(__ORBIS__)
- 
- template <typename T>
- int WaitLinux(volatile T* address, T expected, const WaitDeadline& deadline,
-@@ -261,7 +261,7 @@ int WaitImpl(volatile T* address, T expected, const WaitDeadline& deadline,
- 	}
- 
- 	int result = OK;
--#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__)
-+#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__) && !defined(__ORBIS__)
- 	result = WaitLinux(address, expected, deadline, signal_poll);
- #else
- 	result = WaitPortable(address, expected, deadline, signal_poll);
-@@ -292,7 +292,7 @@ int Wake(volatile void* address, int32_t count) {
- 		return KERNEL_ERROR_EINVAL;
- 	}
- 
--#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__)
-+#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__) && !defined(__ORBIS__)
- 	return WakeLinux(address, count);
- #endif
- 	return WakePortable(address, count);
 diff --git a/src/libs/libKernel.cpp b/src/libs/libKernel.cpp
 index 5081524d..4224d85e 100644
 --- a/src/libs/libKernel.cpp

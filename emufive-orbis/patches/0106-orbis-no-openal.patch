@@ -1,0 +1,35 @@
+diff --git a/src/libs/spatialRenderer.cpp b/src/libs/spatialRenderer.cpp
+index 6140501e..916e3a0e 100644
+--- a/src/libs/spatialRenderer.cpp
++++ b/src/libs/spatialRenderer.cpp
+@@ -2,8 +2,10 @@
+ 
+ #include "libs/audio_internal.h"
+ 
++#if !defined(__ORBIS__) // the PS4 has no OpenAL: spatial audio is switched off there
+ #define AL_ALEXT_PROTOTYPES
+ #include <AL/alext.h>
++#endif
+ #include <algorithm>
+ #include <array>
+ #include <cmath>
+@@ -48,6 +50,7 @@ bool SpatialAttributes::SetAmbisonics(const void* value, size_t size, bool allow
+ 	       (allow_acn && ambisonics >= 64 && ambisonics < 100);
+ }
+ 
++#if !defined(__ORBIS__)
+ struct SpatialRenderer::Impl {
+ 	struct Voice {
+ 		ALuint source = 0, buffer = 0;
+@@ -240,4 +243,11 @@ bool SpatialRenderer::Render(std::span<const SpatialObject> objects, std::vector
+ 	const auto error = alGetErrorDirect(m->context);
+ 	return alcGetError(m->device) == ALC_NO_ERROR && error == AL_NO_ERROR;
+ }
++#else
++struct SpatialRenderer::Impl {};
++SpatialRenderer::SpatialRenderer(): m(std::make_unique<Impl>()) {}
++SpatialRenderer::~SpatialRenderer() {}
++std::unique_ptr<SpatialRenderer> SpatialRenderer::Open(uint32_t, uint32_t) { return {}; }
++bool SpatialRenderer::Render(std::span<const SpatialObject>, std::vector<float>&, bool) { return false; }
++#endif
+ } // namespace Libs::Audio

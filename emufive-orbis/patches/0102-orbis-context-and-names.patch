@@ -65,11 +65,18 @@
  #else
  	return reinterpret_cast<u64&>(static_cast<ucontext_t*>(native_context)->uc_mcontext.gregs[REG_RIP]);
  #endif
+diff --git a/src/loader/runtimeLinker.cpp b/src/loader/runtimeLinker.cpp
+index e27bf46f..7007f3bc 100644
 --- a/src/loader/runtimeLinker.cpp
 +++ b/src/loader/runtimeLinker.cpp
-@@ -44,6 +44,9 @@
+@@ -44,9 +44,14 @@
  #include <mach/mach_vm.h>
+ #include <pthread.h>
  #elif KYTY_PLATFORM == KYTY_PLATFORM_LINUX
++#if !defined(__ORBIS__)
+ #include <asm/prctl.h>
++#endif
+ #include <sys/syscall.h>
  #include <sys/uio.h>
 +#if defined(__ORBIS__)
 +#include "common/orbis/mcontext.h"
@@ -77,3 +84,23 @@
  #include <unistd.h>
  #endif
  #endif
+@@ -947,6 +952,19 @@ static uint32_t TcbGsOffset() {
+ void RuntimeLinker::SetThreadTcb(void* tcb) {
+ 	EXIT_IF(pthread_setspecific(TcbKey(), tcb) != 0);
+ }
++#elif defined(__ORBIS__)
++static uint32_t TcbGsOffset() {
++	return 0;
++}
++
++// FreeBSD's sysarch(AMD64_SET_GSBASE, &base), issued as a raw syscall so the build does not need a
++// libkernel export for it. Untested on a PS4: a refusal is ignored here.
++void RuntimeLinker::SetThreadTcb(void* tcb) {
++	uint64_t base   = reinterpret_cast<uint64_t>(tcb);
++	uint64_t result = 165; // SYS_sysarch
++	asm volatile("syscall" : "+a"(result) : "D"(131 /* AMD64_SET_GSBASE */), "S"(&base)
++	             : "rcx", "r11", "memory", "cc");
++}
+ #else
+ static uint32_t TcbGsOffset() {
+ 	return 0;

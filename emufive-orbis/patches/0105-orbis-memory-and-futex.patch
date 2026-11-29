@@ -1,0 +1,55 @@
+diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
+index d3ae6f35..f00c4eef 100644
+--- a/src/kernel/memory.cpp
++++ b/src/kernel/memory.cpp
+@@ -179,6 +179,10 @@ static std::atomic<uint64_t> g_test_free_range_visits {0};
+ static std::recursive_mutex g_memory_operation_mutex;
+ static std::shared_mutex    g_memory_state_mutex;
+ 
++#ifdef PAGE_SIZE
++#undef PAGE_SIZE // the PS4 libc defines it as a macro; the code below uses a constant of that name
++#endif
++
+ #include "memoryAddressSpace.inc"
+ 
+ enum class VirtualRangeType {
+diff --git a/src/kernel/syncOnAddress.cpp b/src/kernel/syncOnAddress.cpp
+index b1a179c6..970763d5 100644
+--- a/src/kernel/syncOnAddress.cpp
++++ b/src/kernel/syncOnAddress.cpp
+@@ -12,7 +12,7 @@
+ #include <mutex>
+ #include <unordered_map>
+ 
+-#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__)
++#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__) && !defined(__ORBIS__)
+ #include <cerrno>
+ #include <linux/futex.h>
+ #include <sys/syscall.h>
+@@ -75,7 +75,7 @@ struct WaitDeadline {
+ 	return static_cast<uint32_t>(std::min<int64_t>(remaining, SIGNAL_APC_POLL_MICROS));
+ }
+ 
+-#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__)
++#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__) && !defined(__ORBIS__)
+ 
+ template <typename T>
+ int WaitLinux(volatile T* address, T expected, const WaitDeadline& deadline) {
+@@ -247,7 +247,7 @@ int WaitImpl(volatile T* address, T expected, const WaitDeadline& deadline) {
+ 		return KERNEL_ERROR_EINVAL;
+ 	}
+ 
+-#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__)
++#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__) && !defined(__ORBIS__)
+ 	return WaitLinux(address, expected, deadline);
+ #else
+ 	return WaitPortable(address, expected, deadline);
+@@ -273,7 +273,7 @@ int Wake(volatile void* address, int32_t count) {
+ 		return KERNEL_ERROR_EINVAL;
+ 	}
+ 
+-#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__)
++#if KYTY_PLATFORM == KYTY_PLATFORM_LINUX && !defined(__APPLE__) && !defined(__ORBIS__)
+ 	return WakeLinux(address, count);
+ #endif
+ 	return WakePortable(address, count);
